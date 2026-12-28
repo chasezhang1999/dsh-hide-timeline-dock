@@ -314,9 +314,9 @@ section.timeline-dock .timeline-dock-percent {
 /* In-progress capsule picks up the light-green active accent */
 .dsh-timeline .tag[data-tone='info'],
 .dsh-timeline [data-tone='info'] {
-  background: color-mix(in srgb, var(--dsh-tl-active) 16%, transparent);
-  color: color-mix(in srgb, var(--dsh-tl-done) 82%, var(--dsw-alias-label-secondary));
-  border-color: transparent;
+  background: color-mix(in srgb, var(--dsh-tl-active) 18%, transparent) !important;
+  color: color-mix(in srgb, var(--dsh-tl-active) 70%, var(--dsw-alias-label-primary)) !important;
+  border-color: transparent !important;
 }
 .dsh-timeline .timeline-status-dot {
   width: 5px;
