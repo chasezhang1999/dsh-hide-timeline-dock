@@ -282,7 +282,7 @@ function syncRing(elm, status, pct) {
     for (const [offset, op] of [['0%', '0'], ['40%', '0.22'], ['80%', '0.72'], ['100%', '1']]) {
       const st = document.createElementNS(NS, 'stop')
       st.setAttribute('offset', offset)
-      st.setAttribute('stop-color', 'var(--dsw-alias-link, #3b6cff)')
+      st.setAttribute('stop-color', 'var(--dsh-tl-active, #4ade80)')
       st.setAttribute('stop-opacity', op)
       grad.appendChild(st)
     }

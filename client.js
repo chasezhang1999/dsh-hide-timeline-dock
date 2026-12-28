@@ -10,6 +10,10 @@ window.__ModuleLoader__.load({
 
     // Minimalist thin-line progress bar, scoped to the composer dock only.
     const BAR_STYLE = `
+section.timeline-dock {
+  --dsh-tl-done: #0f7a42;
+  --dsh-tl-active: #4ade80;
+}
 section.timeline-dock .timeline-dock-bar {
   height: 32px;
   padding: 3px 4px 3px 12px;
@@ -43,10 +47,10 @@ section.timeline-dock .timeline-progress[data-segmented] > [data-part] {
   transition: width 280ms cubic-bezier(.2,.8,.2,1), filter 140ms ease, opacity 140ms ease;
 }
 section.timeline-dock .timeline-progress[data-segmented] > [data-part=done] {
-  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 72%, var(--dsw-alias-label-secondary));
+  background: var(--dsh-tl-done);
 }
 section.timeline-dock .timeline-progress[data-segmented] > [data-part=active] {
-  background: var(--dsw-alias-link, var(--dsw-alias-state-business-primary));
+  background: var(--dsh-tl-active);
 }
 section.timeline-dock .timeline-progress[data-segmented] > [data-part=pending] {
   background: transparent;
@@ -77,6 +81,8 @@ section.timeline-dock .timeline-dock-percent {
     // Matching minimalist style for the right-sidebar Timeline panel (.dsh-timeline).
     const SIDEBAR_STYLE = `
 .dsh-timeline {
+  --dsh-tl-done: #0f7a42;
+  --dsh-tl-active: #4ade80;
   --timeline-line: color-mix(in srgb, var(--dsw-alias-label-secondary) 22%, var(--dsw-alias-border-l1));
   --timeline-border: color-mix(in srgb, var(--dsw-alias-label-secondary) 20%, var(--dsw-alias-border-l1));
   padding: 12px 12px 16px;
@@ -145,11 +151,11 @@ section.timeline-dock .timeline-dock-percent {
 }
 .dsh-timeline .timeline-progress[data-segmented] > [data-part=done],
 .dsh-timeline .timeline-progress:not([data-segmented])[data-status=done] > span {
-  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 72%, var(--dsw-alias-label-secondary));
+  background: var(--dsh-tl-done);
 }
 .dsh-timeline .timeline-progress[data-segmented] > [data-part=active],
 .dsh-timeline .timeline-progress:not([data-segmented])[data-status=active] > span {
-  background: var(--dsw-alias-link, var(--dsw-alias-state-business-primary));
+  background: var(--dsh-tl-active);
 }
 .dsh-timeline .timeline-progress[data-segmented] > [data-part=pending] {
   background: transparent;
@@ -305,6 +311,13 @@ section.timeline-dock .timeline-dock-percent {
   color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 62%, var(--dsw-alias-label-secondary));
   border-color: transparent;
 }
+/* In-progress capsule picks up the light-green active accent */
+.dsh-timeline .tag[data-tone='info'],
+.dsh-timeline [data-tone='info'] {
+  background: color-mix(in srgb, var(--dsh-tl-active) 16%, transparent);
+  color: color-mix(in srgb, var(--dsh-tl-done) 82%, var(--dsw-alias-label-secondary));
+  border-color: transparent;
+}
 .dsh-timeline .timeline-status-dot {
   width: 5px;
   height: 5px;
@@ -313,7 +326,7 @@ section.timeline-dock .timeline-dock-percent {
 .dsh-timeline .timeline-leaf[data-status='active'] .timeline-status-dot {
   width: 6px;
   height: 6px;
-  background: var(--dsw-alias-link, #4d6bfe);
+  background: var(--dsh-tl-active);
   border-color: transparent;
   animation: dshTlDotBreath 1.8s ease-in-out infinite;
   transform-origin: center;
@@ -322,12 +335,12 @@ section.timeline-dock .timeline-dock-percent {
   0%, 100% {
     transform: scale(0.9);
     opacity: 0.65;
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--dsw-alias-link, #4d6bfe) 32%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--dsh-tl-active) 38%, transparent);
   }
   50% {
     transform: scale(1.2);
     opacity: 1;
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--dsw-alias-link, #4d6bfe) 0%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--dsh-tl-active) 0%, transparent);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -420,10 +433,10 @@ section.timeline-dock .timeline-dock-percent {
   }
 }
 .dsh-timeline .timeline-task[data-status='active'] > .timeline-progress {
-  --ring-color: var(--dsw-alias-link, var(--dsw-alias-state-business-primary));
+  --ring-color: var(--dsh-tl-active);
 }
 .dsh-timeline .timeline-task[data-status='done'] > .timeline-progress {
-  --ring-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 72%, var(--dsw-alias-label-secondary));
+  --ring-color: var(--dsh-tl-done);
 }
 .dsh-timeline .timeline-task[data-status='blocked'] > .timeline-progress {
   --ring-color: var(--dsw-alias-state-warn-primary);
@@ -466,9 +479,9 @@ section.timeline-dock .timeline-dock-percent {
   color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 70%, var(--dsw-alias-label-secondary)) !important;
 }
 .dsh-timeline .timeline-overview .timeline-playback[data-action='resume'] {
-  border-color: color-mix(in srgb, var(--dsw-alias-link) 28%, transparent) !important;
-  background: color-mix(in srgb, var(--dsw-alias-link) 8%, transparent) !important;
-  color: var(--dsw-alias-link, var(--dsw-alias-state-business-primary)) !important;
+  border-color: color-mix(in srgb, var(--dsh-tl-active) 45%, transparent) !important;
+  background: color-mix(in srgb, var(--dsh-tl-active) 12%, transparent) !important;
+  color: var(--dsh-tl-done) !important;
 }
 
 /* Soft flowing sheen ONLY inside the active segment (done segments stay static) */
@@ -714,7 +727,7 @@ section.timeline-dock .timeline-progress:not([data-segmented])[data-status="acti
               for (const [offset, op] of stops) {
                 const st = document.createElementNS(NS, 'stop')
                 st.setAttribute('offset', offset)
-                st.setAttribute('stop-color', 'var(--dsw-alias-link, #4d6bfe)')
+                st.setAttribute('stop-color', 'var(--dsh-tl-active, #4ade80)')
                 st.setAttribute('stop-opacity', op)
                 grad.appendChild(st)
               }
