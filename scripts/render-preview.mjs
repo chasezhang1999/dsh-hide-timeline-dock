@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 /**
- * Render docs/preview.gif by running the plugin's real CSS and SVG ring builder
- * inside headless Chrome and stepping Web Animations deterministically.
+ * Render three separate preview GIFs by running the plugin's real CSS and SVG
+ * ring builder inside headless Chrome and stepping Web Animations deterministically:
+ *   - docs/preview-overview.gif  (Timeline 总览卡片)
+ *   - docs/preview-sidebar.gif   (Timeline 侧边栏任务列表)
+ *   - docs/preview-dock.gif      (聊天区 Timeline 横条)
  * Usage: node scripts/render-preview.mjs
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -43,51 +46,37 @@ const html = `<!doctype html>
   --dsw-alias-state-success-primary: #22a06b;
   --dsw-alias-state-warn-primary: #d97706;
   --dsw-radius-md: 8px;
-  --dsw-composer-side-clearance: 16px;
-  --dsw-composer-dock-inset: 4px;
-  --dsh-composer-side-clearance: 16px;
-  --dsh-composer-dock-inset: 4px;
-  --dsh-composer-card-max-width: 620px;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #f5f6f8; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; color: var(--dsw-alias-label-primary); }
-.stage { display: grid; grid-template-columns: 1fr 396px; width: 900px; height: 680px; }
-.chat-pane { position: relative; background: var(--dsw-alias-bg-base); border-right: 0.5px solid var(--dsw-alias-border-l1); display: flex; flex-direction: column; }
-.chat-topbar { height: 48px; border-bottom: 0.5px solid var(--dsw-alias-border-l1); display: flex; align-items: center; padding: 0 20px; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
-.chat-body { flex: 1; padding: 22px 28px; display: flex; flex-direction: column; gap: 16px; }
-.user-bubble { align-self: flex-end; background: #eef3ff; color: #243b7a; padding: 9px 14px; border-radius: 12px; font-size: 12.5px; line-height: 1.5; max-width: 82%; }
-.assistant-text { font-size: 12.5px; line-height: 1.7; color: #3f4652; max-width: 92%; }
-.assistant-text p { margin: 0 0 8px; }
-.fake-tool { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--dsw-alias-label-secondary); padding: 4px 0; }
-.fake-tool i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-state-success-primary); font-style: normal; }
-.composer-zone { padding: 0 12px 16px; background: linear-gradient(to top, #fff 75%, rgba(255,255,255,0)); }
-.composer-box { margin: 0 auto; max-width: 400px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; padding: 11px 14px 8px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
-.composer-placeholder { font-size: 12px; color: #9ca3af; margin-bottom: 12px; }
-.composer-footer { display: flex; justify-content: space-between; font-size: 10.5px; color: #9ca3af; }
+html, body { margin: 0; width: 1400px; height: 800px; overflow: hidden; background: #eef0f4; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; color: var(--dsw-alias-label-primary); }
+
+/* Three independent scenes placed side by side in a wide canvas */
+.scene { position: absolute; top: 20px; background: #ffffff; overflow: hidden; }
+#scene-overview { left: 20px; width: 480px; height: 170px; }
+#scene-sidebar { left: 520px; width: 420px; height: 460px; }
+#scene-dock { left: 960px; width: 420px; height: 180px; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 16px; background: #ffffff; }
 
 /* Native Timeline structural layout (subset from timeline.css) */
-.timeline-dock { box-sizing: border-box; width: 100%; max-width: 420px; margin: 0 auto 6px; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 20px; }
-.timeline-dock-bar { display: flex; align-items: center; gap: 10px; margin: 0 auto; border-radius: var(--dsw-radius-md); box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l1), 0 2px 8px rgba(0,0,0,0.03); background: #fff; }
-.timeline-dock-title { flex: 0 1 auto; min-width: 0; max-width: 32%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.timeline-dock-action { flex: none; width: 26px; height: 26px; padding: 0; }
-.timeline-dock-label { display: none; }
 .tag { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 8px; font-size: 11px; line-height: 17px; font-weight: 500; white-space: nowrap; }
-.tag[data-tone='info'] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, transparent); color: var(--dsw-alias-state-business-primary); }
+.tag[data-tone='info'] { background: color-mix(in srgb, var(--dsw-alias-link) 9%, transparent); color: color-mix(in srgb, var(--dsw-alias-link) 80%, var(--dsw-alias-label-secondary)); }
 .tag[data-tone='neutral'] { background: rgba(107,114,128,0.1); color: var(--dsw-alias-label-secondary); }
+.tag[data-tone='success'] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent); color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 62%, var(--dsw-alias-label-secondary)); }
+
 .timeline-progress { position: relative; display: flex; min-width: 0; background: rgba(107,114,128,0.13); overflow: hidden; }
-.timeline-progress > span { display: block; height: 100%; transition: width 200ms linear; }
+.timeline-progress > span { display: block; height: 100%; }
 .timeline-progress[data-segmented] { isolation: isolate; }
 .timeline-progress-highlight { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 999px; overflow: hidden; pointer-events: none; }
 button { font-family: inherit; cursor: pointer; }
 select { font-family: inherit; outline: none; }
-
-.timeline-panel-header, .timeline-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.timeline-dock { box-sizing: border-box; width: calc(100% - 32px); max-width: 384px; margin: 0 auto; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 20px; }
+.timeline-dock-bar { display: flex; align-items: center; gap: 10px; margin: 0 auto; border-radius: var(--dsw-radius-md); box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l1), 0 2px 8px rgba(0,0,0,0.04); background: #fff; cursor: pointer; }
+.timeline-dock-title { flex: 0 1 auto; min-width: 0; max-width: 32%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.timeline-dock-action { flex: none; width: 26px; height: 26px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; color: #6b7280; }
 .timeline-panel-header strong, .timeline-panel-header small { display: block; }
 .timeline-tabs { display: flex; border-bottom: 0.5px solid var(--dsw-alias-border-l1); }
 .timeline-tabs > button { display: flex; align-items: center; position: relative; border: 0; background: none; color: var(--dsw-alias-label-secondary); font-weight: 500; }
 .timeline-tabs > button[aria-selected=true] { color: var(--dsw-alias-link); }
 .timeline-tabs > button[aria-selected=true]:after { content: ''; position: absolute; height: 2px; inset-inline: 0; bottom: -1px; background: currentColor; border-radius: 2px; }
-.timeline-overview-title { display: flex; justify-content: space-between; align-items: start; }
 .timeline-tree-navigation { display: grid; grid-template-columns: 30px minmax(0,1fr) 30px; align-items: center; position: relative; }
 .timeline-tree-navigation[data-single] { grid-template-columns: minmax(0,1fr) auto; }
 .timeline-tree-label { min-width: 0; text-align: center; }
@@ -97,9 +86,9 @@ select { font-family: inherit; outline: none; }
 .timeline-tasks, .timeline-tasks ul { list-style: none; padding: 0; margin: 0; }
 .timeline-task { display: flex; align-items: center; }
 .timeline-leaf { flex: none; display: flex; align-items: center; justify-content: center; border: 0; background: none; padding: 0; color: var(--dsw-alias-label-secondary); }
-.timeline-leaf { color: var(--timeline-status, var(--dsw-alias-label-secondary)); }
 .timeline-task[data-status=done] { --timeline-status: var(--dsw-alias-state-success-primary); }
 .timeline-task[data-status=active] { --timeline-status: var(--dsw-alias-link); }
+.timeline-leaf { color: var(--timeline-status); }
 .timeline-task-title { min-width: 0; flex: 1; text-align: start; border: 0; background: none; }
 .timeline-task-title > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timeline-task-title > small { display: flex; align-items: center; color: var(--dsw-alias-label-secondary); }
@@ -107,110 +96,95 @@ select { font-family: inherit; outline: none; }
 .timeline-task .timeline-progress { flex: none; }
 .timeline-percent { font-variant-numeric: tabular-nums; flex: none; text-align: end; color: var(--dsw-alias-label-secondary); }
 
+${BAR_STYLE}
+${SIDEBAR_STYLE}
 
 * { transition: none !important; }
 .timeline-dock .timeline-progress { flex: 1 1 auto; min-width: 24px; }
 .timeline-status-dot { border-radius: 50%; display: inline-block; }
 .timeline-task .timeline-progress { position: relative; }
-
-${BAR_STYLE}
-${SIDEBAR_STYLE}
-.sidebar-wrap { background: var(--dsw-alias-bg-base); overflow: hidden; }
-.dsh-timeline { height: 100%; overflow: hidden; }
-.timeline-overview .tag[data-tone='info'], .timeline-task-title .tag[data-tone='info'] {
-  background: color-mix(in srgb, var(--dsw-alias-link) 9%, transparent);
-  color: color-mix(in srgb, var(--dsw-alias-link) 78%, var(--dsw-alias-label-secondary));
-}
+.overview-host { padding: 14px 16px; }
+.dsh-timeline { height: auto; }
 </style>
 </head>
 <body>
-<div class="stage">
-  <div class="chat-pane">
-    <div class="chat-topbar">重构订单模块并补充单元测试</div>
-    <div class="chat-body">
-      <div class="user-bubble">帮我把订单模块拆成查询、写入和结算三个子模块，补好测试再提交 PR。</div>
-      <div class="assistant-text">
-        <p>我先按子模块梳理现有依赖，拆出清晰的边界后逐步迁移代码并补测试。</p>
-        <div class="fake-tool"><i></i> 已编辑 4 个文件 · 运行 12 个测试用例</div>
-        <div class="fake-tool"><i></i> 测试通过 · 正在准备提交 PR</div>
-      </div>
-    </div>
-    <div class="composer-zone">
-      <section class="timeline-dock" aria-label="任务">
-        <div class="timeline-dock-bar" data-status="active">
-          <span class="timeline-dock-title">重构订单模块</span>
-          <div class="timeline-progress" id="dockProgress" data-segmented="true" data-status="active" role="progressbar" aria-valuenow="30">
-            <span data-part="done" style="width:28%"></span>
-            <span data-part="active" style="width:5%"></span>
-            <span data-part="pending" style="width:67%"></span>
-            <span class="timeline-progress-highlight" data-flow="true"></span>
-          </div>
-          <span class="timeline-dock-percent" id="dockPercent">30.00%</span>
-          <button class="timeline-dock-action timeline-dock-toggle" style="border:0;background:transparent;display:flex;align-items:center;justify-content:center;color:#6b7280">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
-          </button>
-        </div>
-      </section>
-      <div class="composer-box">
-        <div class="composer-placeholder">输入消息，继续对话…</div>
-        <div class="composer-footer"><span>DeepSeek V4 Flash</span><span>⏎ 发送</span></div>
-      </div>
-    </div>
-  </div>
 
-  <div class="sidebar-wrap">
-    <div class="dsh-timeline" id="panel">
-      <header class="timeline-panel-header">
-        <span><strong>Timeline</strong><small>跟踪当前目标的子任务、执行进度与区间报告</small></span>
-      </header>
-      <div class="timeline-tabs" role="tablist">
-        <button data-tab="tasks" role="tab" type="button" aria-selected="true">任务</button>
-        <button data-tab="timeline" role="tab" type="button" aria-selected="false">报告<span class="timeline-tab-count">2</span></button>
-      </div>
-      <section class="timeline-task-tree">
-        <nav class="timeline-tree-navigation" data-single="true">
-          <div class="timeline-tree-label">
-            <div class="timeline-tree-picker">
-              <select aria-label="任务树"><option>重构订单模块</option></select>
+<!-- Scene 1: Overview card -->
+<div class="scene" id="scene-overview">
+  <div class="overview-host">
+    <div class="dsh-timeline" style="padding:0">
+      <div class="timeline-overview" id="ovCard" data-status="active">
+        <div class="timeline-overview-title">
+          <strong>进度</strong>
+          <span class="tag" id="ovTag" data-tone="info">进行中</span>
+        </div>
+        <div class="timeline-plan-controls">
+          <div class="timeline-overall" role="group">
+            <span class="timeline-playback-anchor" id="ovPlayAnchor">
+              <button class="timeline-playback" id="ovPlayBtn" data-action="pause" aria-label="暂停">
+                <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+              </button>
+            </span>
+            <div class="timeline-progress" id="ovBar" data-segmented="true" data-status="active" role="progressbar" aria-valuenow="0">
+              <span data-part="done" style="width:0%"></span>
+              <span data-part="active" style="width:0%"></span>
+              <span data-part="pending" style="width:100%"></span>
+              <span class="timeline-progress-highlight"></span>
             </div>
-          </div>
-          <div class="timeline-tree-actions">
-            <button class="timeline-icon-button" aria-label="操作">⋯</button>
-          </div>
-        </nav>
-        <div class="timeline-overview" id="overview" data-status="active">
-          <div class="timeline-overview-title">
-            <strong>进度</strong>
-            <span class="tag" id="overviewTag" data-tone="info">进行中</span>
-          </div>
-          <div class="timeline-plan-controls">
-            <div class="timeline-overall" role="group">
-              <span class="timeline-playback-anchor" id="playbackAnchor">
-                <button class="timeline-playback" id="playbackBtn" data-action="pause" aria-label="暂停">
-                  <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
-                </button>
-              </span>
-              <div class="timeline-progress" id="overallProgress" data-segmented="true" data-status="active" role="progressbar" aria-valuenow="28">
-                <span data-part="done" style="width:28%"></span>
-                <span data-part="active" style="width:0%"></span>
-                <span data-part="pending" style="width:72%"></span>
-                <span class="timeline-progress-highlight" data-flow="true"></span>
-              </div>
-              <strong id="overallPercent">28.57<span>%</span></strong>
-            </div>
-          </div>
-          <div class="timeline-task-stats">
-            <span id="doneCount">1/3 项任务已完成</span>
-            <span id="elapsedText">已用时间: 3m</span>
+            <strong id="ovPct">0.00<span>%</span></strong>
           </div>
         </div>
-        <ul class="timeline-tasks" id="taskList"></ul>
-      </section>
+        <div class="timeline-task-stats">
+          <span id="ovDoneText">1/4 项任务已完成</span>
+          <span id="ovTimeText">已用时间: 1m</span>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
+<!-- Scene 2: Sidebar task tree -->
+<div class="scene" id="scene-sidebar">
+  <div class="dsh-timeline">
+    <header class="timeline-panel-header">
+      <span><strong>Timeline</strong></span>
+    </header>
+    <div class="timeline-tabs" role="tablist">
+      <button data-tab="tasks" role="tab" type="button" aria-selected="true">任务</button>
+    </div>
+    <section class="timeline-task-tree">
+      <nav class="timeline-tree-navigation" data-single="true">
+        <div class="timeline-tree-label">
+          <div class="timeline-tree-picker"><select><option>重构订单模块</option></select></div>
+        </div>
+        <div class="timeline-tree-actions"><button class="timeline-icon-button">⋯</button></div>
+      </nav>
+      <ul class="timeline-tasks" id="taskList"></ul>
+    </section>
+  </div>
+</div>
+
+<!-- Scene 3: Chat dock strip -->
+<div class="scene" id="scene-dock">
+  <section class="timeline-dock" id="dockSection" aria-label="任务">
+    <div class="timeline-dock-bar" data-status="active">
+      <span class="timeline-dock-title">重构订单模块</span>
+      <div class="timeline-progress" id="dockBar" data-segmented="true" data-status="active" role="progressbar" aria-valuenow="0">
+        <span data-part="done" style="width:0%"></span>
+        <span data-part="active" style="width:0%"></span>
+        <span data-part="pending" style="width:100%"></span>
+        <span class="timeline-progress-highlight"></span>
+      </div>
+      <span class="timeline-dock-percent" id="dockPct">0.00%</span>
+      <button class="timeline-dock-action" aria-label="打开任务树">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+      </button>
+    </div>
+  </section>
+</div>
+
 <script>
+window.__err = null; window.addEventListener('error', e => { window.__err = e.message; });
 const NS = 'http://www.w3.org/2000/svg'
 const R = 6.6
 const CIRCUMFERENCE = 2 * Math.PI * R
@@ -222,10 +196,13 @@ const GRAD_Y2 = 9 + R * Math.sin(HEAD_ANGLE)
 let uidSeq = 0
 
 const TASKS = [
-  { id: 't1', title: '拆分订单查询与领域类型定义', note: '已合并到主分支，类型检查通过', weight: 2 },
-  { id: 't2', title: '迁移订单写入与库存预占逻辑', note: '处理事务边界与并发扣减冲突', weight: 3 },
-  { id: 't3', title: '补充结算单测并提交 PR', note: '覆盖退款、部分结算与超时回滚', weight: 2 },
+  { title: '拆分订单查询与领域类型定义', note: '已合并到主分支，类型检查通过' },
+  { title: '迁移订单写入与库存预占逻辑', note: '处理事务边界与并发扣减冲突' },
+  { title: '补充结算单测覆盖异常回滚', note: '覆盖退款、部分结算与超时场景' },
+  { title: '联调验收并提交 PR', note: '跑通集成测试并推送分支' },
 ]
+const toneMap = { done: ['success', '已完成'], active: ['info', '进行中'], pending: ['neutral', '待处理'] }
+const leafCheckSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--dsw-alias-state-success-primary)"><path d="M20 6 9 17l-5-5"/></svg>'
 
 function el(tag, cls, text) {
   const e = document.createElement(tag)
@@ -246,58 +223,35 @@ function makeProgress(status) {
     s.style.width = part === 'pending' ? '100%' : '0%'
     bar.appendChild(s)
   }
-  const hl = el('span', 'timeline-progress-highlight')
-  hl.setAttribute('data-flow', 'true')
-  bar.appendChild(hl)
   return bar
 }
 
-function buildRows() {
-  const ul = document.getElementById('taskList')
-  TASKS.forEach((t, idx) => {
-    const li = document.createElement('li')
-    const row = el('div', 'timeline-task')
-    row.dataset.taskIdx = String(idx)
-    row.dataset.status = idx === 0 ? 'done' : idx === 1 ? 'active' : 'pending'
+const ul = document.getElementById('taskList')
+TASKS.forEach((t, idx) => {
+  const li = document.createElement('li')
+  const row = el('div', 'timeline-task')
+  row.dataset.status = idx === 0 ? 'active' : 'pending'
 
-    const leaf = el('span', 'timeline-leaf')
-    leaf.setAttribute('data-status', row.dataset.status)
-    leaf.setAttribute('aria-hidden', 'true')
-    const dot = el('span', 'timeline-status-dot')
-    leaf.appendChild(dot)
-    row.appendChild(leaf)
+  const leaf = el('span', 'timeline-leaf')
+  leaf.setAttribute('data-status', row.dataset.status)
+  leaf.setAttribute('aria-hidden', 'true')
+  leaf.appendChild(el('span', 'timeline-status-dot'))
+  row.appendChild(leaf)
 
-    const titleBtn = el('button', 'timeline-task-title')
-    titleBtn.appendChild(el('span', '', t.title))
-    const small = el('small')
-    const tag = el('span', 'tag', '待处理')
-    tag.setAttribute('data-tone', 'neutral')
-    small.appendChild(tag)
-    small.appendChild(el('span', 'timeline-task-note', t.note))
-    titleBtn.appendChild(small)
-    row.appendChild(titleBtn)
+  const titleBtn = el('button', 'timeline-task-title')
+  titleBtn.appendChild(el('span', '', t.title))
+  const small = el('small')
+  const tag = el('span', 'tag', idx === 0 ? '进行中' : '待处理')
+  tag.setAttribute('data-tone', idx === 0 ? 'info' : 'neutral')
+  small.appendChild(tag)
+  small.appendChild(el('span', 'timeline-task-note', t.note))
+  titleBtn.appendChild(small)
+  row.appendChild(titleBtn)
 
-    row.appendChild(makeProgress(row.dataset.status))
-    row.appendChild(el('span', 'timeline-percent', '0%'))
-    li.appendChild(row)
-    ul.appendChild(li)
-  })
-}
-buildRows()
-
-const leafCheckSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--dsw-alias-state-success-primary)"><path d="M20 6 9 17l-5-5"/></svg>'
-
-function setProgressBar(bar, pct, activeSharePct, doneSharePct) {
-  bar.setAttribute('aria-valuenow', String(Math.round(pct * 100)))
-  const doneEl = bar.querySelector('[data-part="done"]')
-  const activeEl = bar.querySelector('[data-part="active"]')
-  const pendingEl = bar.querySelector('[data-part="pending"]')
-  doneEl.style.width = doneSharePct.toFixed(2) + '%'
-  activeEl.style.width = activeSharePct.toFixed(2) + '%'
-  pendingEl.style.width = Math.max(0, 100 - doneSharePct - activeSharePct).toFixed(2) + '%'
-  const hl = bar.querySelector('.timeline-progress-highlight')
-  if (hl) hl.style.width = (doneSharePct + activeSharePct).toFixed(2) + '%'
-}
+  row.appendChild(makeProgress(row.dataset.status))
+  li.appendChild(row)
+  ul.appendChild(li)
+})
 
 function syncRing(elm, status, pct) {
   let svg = elm.querySelector(':scope > svg.dsh-tl-ring-svg')
@@ -309,7 +263,6 @@ function syncRing(elm, status, pct) {
     svg.setAttribute('height', '18')
     svg.style.cssText = 'display:block;width:18px;height:18px;pointer-events:none'
     const track = document.createElementNS(NS, 'circle')
-    track.setAttribute('class', 'dsh-tl-ring-track')
     track.setAttribute('cx', '9'); track.setAttribute('cy', '9'); track.setAttribute('r', String(R))
     track.setAttribute('fill', 'none'); track.setAttribute('stroke', 'var(--dsw-alias-label-secondary)')
     track.setAttribute('stroke-opacity', '0.2'); track.setAttribute('stroke-width', '2.4')
@@ -355,18 +308,23 @@ function syncRing(elm, status, pct) {
   }
 }
 
+function setBar(bar, doneFrac, activeFrac) {
+  const d = Math.max(0, Math.min(1, doneFrac)) * 100
+  const a = Math.max(0, Math.min(1, activeFrac)) * 100
+  bar.querySelector('[data-part="done"]').style.width = d.toFixed(2) + '%'
+  bar.querySelector('[data-part="active"]').style.width = a.toFixed(2) + '%'
+  bar.querySelector('[data-part="pending"]').style.width = Math.max(0, 100 - d - a).toFixed(2) + '%'
+}
 function clamp01(v) { return Math.max(0, Math.min(1, v)) }
 function ease(t) { return t * t * (3 - 2 * t) }
 
 window.stepFrame = (tMs) => {
   const t = tMs / 1000
-  // Storyboard: T1 done, T2 active 0.2s..3.0s -> done; T3 active 3.2s..6.0s -> all done hold to 7.5s
-  const p1 = 1
-  const p2 = ease(clamp01((t - 0.2) / 2.8))
-  const p3 = ease(clamp01((t - 3.2) / 2.8))
-  const statuses = ['done', p2 < 1 ? 'active' : 'done', p3 > 0 ? (p3 < 1 ? 'active' : 'done') : 'pending']
-  const progs = [p1, p2, p3]
-  const toneMap = { done: ['success', '已完成'], active: ['info', '进行中'], pending: ['neutral', '待处理'] }
+  // 4 sequential subtasks: [0..1.4], [1.4..3.0], [3.0..4.6], [4.6..6.2], then hold all-done to 8.0s
+  const starts = [0, 1.4, 3.0, 4.6]
+  const durs = [1.4, 1.6, 1.6, 1.6]
+  const fracs = TASKS.map((_, i) => clamp01((t - starts[i]) / durs[i])).map(ease)
+  const statuses = fracs.map(f => f >= 1 ? 'done' : f > 0 ? 'active' : 'pending')
 
   const rows = document.querySelectorAll('#taskList .timeline-task')
   rows.forEach((row, i) => {
@@ -376,62 +334,49 @@ window.stepFrame = (tMs) => {
     leaf.setAttribute('data-status', st)
     if (st === 'done') leaf.innerHTML = leafCheckSvg
     else leaf.innerHTML = '<span class="timeline-status-dot"></span>'
-
     const tag = row.querySelector('[data-tone]')
     tag.setAttribute('data-tone', toneMap[st][0])
     tag.textContent = toneMap[st][1]
-
     const bar = row.querySelector('.timeline-progress')
     bar.setAttribute('data-status', st)
-    bar.setAttribute('aria-valuenow', String(Math.round(progs[i] * 100)))
-    // Row progress bar is replaced visually by ring; bar children hidden anyway
-    const activeFraction = st === 'active' ? progs[i] : 0
-    const doneFraction = st === 'done' ? 1 : 0
-    setProgressBar(bar, progs[i], activeFraction, doneFraction)
-    syncRing(bar, st, progs[i] * 100)
+    bar.setAttribute('aria-valuenow', String(Math.round(fracs[i] * 100)))
+    setBar(bar, st === 'done' ? 1 : 0, st === 'active' ? 1 : 0)
+    syncRing(bar, st, fracs[i] * 100)
   })
 
-  const totalW = 7
-  const doneW = 2 + 3 * (p2 >= 1 ? 1 : 0) + 2 * (p3 >= 1 ? 1 : 0)
-  const workW = 2 + 3 * p2 + 2 * p3
-  const overallDonePct = (doneW / totalW) * 100
-  const overallActivePct = Math.max(0, ((workW - doneW) / totalW) * 100)
-  const overallProgressPct = (workW / totalW) * 100
-  const overallActive = p2 < 1 || (t >= 3.2 && p3 < 1)
-  const overallStatus = overallActive ? 'active' : 'done'
+  const doneCount = fracs.filter(f => f >= 1).length
+  const allDone = doneCount === TASKS.length
+  const overallStatus = allDone ? 'done' : 'active'
+  const activeIdx = statuses.findIndex(s => s === 'active')
+  const doneFrac = doneCount / 4
+  const activeFrac = activeIdx >= 0 ? fracs[activeIdx] / 4 : 0
+  const totalFrac = Math.min(1, doneFrac + activeFrac)
 
-  const ov = document.getElementById('overview')
-  ov.setAttribute('data-status', overallStatus)
-  const ovTag = document.getElementById('overviewTag')
+  // Overview card
+  const ovCard = document.getElementById('ovCard')
+  ovCard.setAttribute('data-status', overallStatus)
+  const ovTag = document.getElementById('ovTag')
   ovTag.setAttribute('data-tone', toneMap[overallStatus][0])
   ovTag.textContent = toneMap[overallStatus][1]
-  document.getElementById('overallPercent').innerHTML = (Math.floor(overallProgressPct * 100) / 100).toFixed(2) + '<span>%</span>'
-  document.getElementById('doneCount').textContent = (p3 >= 1 ? 3 : p2 >= 1 ? 2 : 1) + '/3 项任务已完成'
-  const mins = Math.floor(3 + t * 0.65)
-  const secs = Math.floor((3 + t * 0.65 - mins) * 60)
-  document.getElementById('elapsedText').textContent = overallActive
-    ? '已用时间: ' + mins + 'm · 剩余: ≈' + Math.max(1, Math.round((7.5 - t) * 0.4)) + 'm'
-    : '已用时间: ' + mins + 'm ' + String(secs).padStart(2, '0') + 's'
-  const pbAnchor = document.getElementById('playbackAnchor')
-  pbAnchor.style.display = overallActive ? 'flex' : 'none'
-  document.getElementById('overviewTag').style.gridColumn = overallActive ? '3' : '2'
-
-  const ovBar = document.getElementById('overallProgress')
+  document.getElementById('ovPct').innerHTML = (Math.floor(totalFrac * 10000) / 100).toFixed(2) + '<span>%</span>'
+  document.getElementById('ovDoneText').textContent = doneCount + '/4 项任务已完成'
+  document.getElementById('ovTimeText').textContent = allDone
+    ? '已用时间: 6m 20s'
+    : '已用时间: ' + (2 + Math.floor(t * 0.5)) + 'm · 剩余: ≈' + Math.max(1, Math.ceil(6.5 - t)) + 'm'
+  document.getElementById('ovPlayAnchor').style.display = allDone ? 'none' : 'flex'
+  const ovBar = document.getElementById('ovBar')
   ovBar.setAttribute('data-status', overallStatus)
-  ovBar.setAttribute('aria-valuenow', String(Math.round(overallProgressPct)))
-  setProgressBar(ovBar, overallProgressPct, overallActivePct, overallDonePct)
-  const ovHl = ovBar.querySelector('.timeline-progress-highlight')
-  if (ovHl) ovHl.setAttribute('data-flow', overallActive ? 'true' : undefined), overallActive ? ovHl.setAttribute('data-flow', 'true') : ovHl.removeAttribute('data-flow')
+  ovBar.setAttribute('aria-valuenow', String(Math.round(totalFrac * 100)))
+  setBar(ovBar, doneFrac, activeFrac)
 
-  // Dock mirror
-  const dock = document.getElementById('dockProgress')
-  dock.setAttribute('data-status', overallStatus)
-  setProgressBar(dock, overallProgressPct, overallActivePct, overallDonePct)
-  const dockHl = dock.querySelector('.timeline-progress-highlight')
-  if (overallActive) dockHl.setAttribute('data-flow', 'true'); else dockHl.removeAttribute('data-flow')
-  document.getElementById('dockPercent').textContent = (Math.floor(overallProgressPct * 100) / 100).toFixed(2) + '%'
+  // Dock strip
+  const dockBar = document.getElementById('dockBar')
+  dockBar.setAttribute('data-status', overallStatus)
+  document.querySelector('#dockSection .timeline-dock-bar').setAttribute('data-status', overallStatus)
+  dockBar.setAttribute('aria-valuenow', String(Math.round(totalFrac * 100)))
+  setBar(dockBar, doneFrac, activeFrac)
+  document.getElementById('dockPct').textContent = (Math.floor(totalFrac * 10000) / 100).toFixed(2) + '%'
 
-  // Deterministically drive every CSS animation to exact timestamp tMs
   for (const a of document.getAnimations()) {
     a.pause()
     a.currentTime = tMs
@@ -446,9 +391,9 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'timeline-preview-'))
 const htmlPath = path.join(tmpDir, 'preview.html')
 fs.writeFileSync(htmlPath, html)
 
-const chromeBin = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const port = 9377
-const chrome = (await import('node:child_process')).spawn(chromeBin, [
+const chromeBin = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const port = 9378
+const chrome = spawn(chromeBin, [
   '--headless=new',
   '--disable-gpu',
   '--no-first-run',
@@ -486,6 +431,12 @@ function send(method, params = {}) {
   })
 }
 
+const SCENES = [
+  { id: 'scene-overview', out: 'preview-overview.gif' },
+  { id: 'scene-sidebar', out: 'preview-sidebar.gif' },
+  { id: 'scene-dock', out: 'preview-dock.gif' },
+]
+
 try {
   ws = new WebSocket(await getWsUrl())
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
@@ -501,37 +452,58 @@ try {
 
   await send('Page.enable')
   await send('Runtime.enable')
-  await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 680, deviceScaleFactor: 2, mobile: false })
+  await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 600, deviceScaleFactor: 2, mobile: false })
   await send('Page.navigate', { url: `file://${htmlPath}` })
   await sleep(600)
 
+  const check = await send('Runtime.evaluate', { expression: `JSON.stringify({ err: window.__err, count: document.querySelectorAll('#taskList .timeline-task').length, rects: Object.fromEntries(['scene-overview','scene-sidebar','scene-dock'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [id, {x:r.x,y:r.y,width:r.width,height:r.height}] })) })`, returnByValue: true })
+  const info = JSON.parse(check.result.value)
+  console.log('Page info:', JSON.stringify(info))
+  if (info.err || info.count !== 4) throw new Error('Page setup failed: ' + JSON.stringify(info))
+  // Scene rects in CSS px (image is 2x device scale factor); trim to content height after render via ffmpeg crop
+  const SCENE_CROP = {
+    'scene-overview': { w: 480, h: 138 },
+    'scene-sidebar': { w: 420, h: 356 },
+    'scene-dock': { w: 420, h: 60, bottomOffset: 56 },
+  }
+  globalThis.__cropInfo = { rects: info.rects, conf: SCENE_CROP }
+
   const FPS = 16
-  const DURATION_S = 7.5
+  const DURATION_S = 8
   const FRAMES = FPS * DURATION_S
-  const framesDir = path.join(root, '..', '.tmp-timeline-preview', 'frames')
-  fs.rmSync(framesDir, { recursive: true, force: true })
-  fs.mkdirSync(framesDir, { recursive: true })
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'timeline-frames-'))
 
   for (let i = 0; i < FRAMES; i++) {
     const tMs = (i / FPS) * 1000
     await send('Runtime.evaluate', { expression: `window.stepFrame(${tMs.toFixed(2)})` })
-    await sleep(35)
+    await sleep(25)
     await send('Runtime.evaluate', { expression: `for (const a of document.getAnimations()) a.currentTime = ${tMs.toFixed(2)}` })
-    const shot = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 900, height: 680, scale: 2 } })
-    fs.writeFileSync(path.join(framesDir, `frame_${String(i).padStart(3, '0')}.png`), Buffer.from(shot.data, 'base64'))
-    if (i % 20 === 0) console.log(`Rendered ${i}/${FRAMES}`)
+    const shot = await send('Page.captureScreenshot', { format: 'png' })
+    fs.writeFileSync(path.join(tmpRoot, `full_${String(i).padStart(3, '0')}.png`), Buffer.from(shot.data, 'base64'))
+    if (i % 24 === 0) console.log(`Rendered ${i}/${FRAMES}`)
   }
 
-  const gifPath = path.join(root, 'docs', 'preview.gif')
-  execFileSync('ffmpeg', [
-    '-y',
-    '-framerate', String(FPS),
-    '-i', path.join(framesDir, 'frame_%03d.png'),
-    '-vf', 'scale=1080:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=sierra2_4a',
-    '-loop', '0',
-    gifPath,
-  ], { stdio: 'inherit' })
-  console.log('GIF written to', gifPath)
+  const widths = { 'scene-overview': 960, 'scene-sidebar': 840, 'scene-dock': 840 }
+  for (const sc of SCENES) {
+    const gifPath = path.join(root, 'docs', sc.out)
+    const r = globalThis.__cropInfo.rects[sc.id]
+    const c = globalThis.__cropInfo.conf[sc.id]
+    const cy = c.bottomOffset ? (r.y + r.height - c.bottomOffset) : r.y
+    const cropExpr = `crop=${c.w * 2}:${c.h * 2}:${r.x * 2}:${Math.round(cy * 2)},scale=${widths[sc.id]}:-1:flags=lanczos`
+    execFileSync('ffmpeg', [
+      '-y',
+      '-loglevel', 'error',
+      '-framerate', String(FPS),
+      '-i', path.join(tmpRoot, 'full_%03d.png'),
+      '-vf', `${cropExpr},split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=sierra2_4a`,
+      '-loop', '0',
+      gifPath,
+    ], { stdio: 'inherit' })
+    const sizeKb = Math.round(fs.statSync(gifPath).size / 1024)
+    console.log(`GIF written: ${gifPath} (${sizeKb} KB)`)
+  }
+
+  fs.rmSync(tmpRoot, { recursive: true, force: true })
 } finally {
   try { ws?.close() } catch {}
   chrome.kill('SIGKILL')

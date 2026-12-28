@@ -471,24 +471,23 @@ section.timeline-dock .timeline-dock-percent {
   color: var(--dsw-alias-link, var(--dsw-alias-state-business-primary)) !important;
 }
 
-/* Re-enable a soft flowing sheen ONLY on active progress bars */
+/* Soft flowing sheen ONLY inside the active segment (done segments stay static) */
 @keyframes dshTlFlowSheen {
   0% { transform: translateX(-100%); }
   60%, 100% { transform: translateX(100%); }
 }
-section.timeline-dock .timeline-progress[data-segmented] > .timeline-progress-highlight[data-flow="true"],
-.dsh-timeline .timeline-progress[data-segmented] > .timeline-progress-highlight[data-flow="true"] {
-  display: block !important;
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  border-radius: 999px;
-  overflow: hidden;
-  background: transparent;
-  pointer-events: none;
+section.timeline-dock .timeline-progress[data-segmented] > .timeline-progress-highlight,
+.dsh-timeline .timeline-progress[data-segmented] > .timeline-progress-highlight {
+  display: none !important;
 }
-section.timeline-dock .timeline-progress[data-segmented] > .timeline-progress-highlight[data-flow="true"]::after,
-.dsh-timeline .timeline-progress[data-segmented] > .timeline-progress-highlight[data-flow="true"]::after,
+section.timeline-dock .timeline-progress[data-segmented] > [data-part="active"],
+.dsh-timeline .timeline-progress[data-segmented] > [data-part="active"] {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+}
+section.timeline-dock .timeline-progress[data-segmented][data-status="active"] > [data-part="active"]::after,
+.dsh-timeline .timeline-progress[data-segmented][data-status="active"] > [data-part="active"]::after,
 section.timeline-dock .timeline-progress:not([data-segmented])[data-status="active"] > span::after,
 .dsh-timeline .timeline-progress:not([data-segmented])[data-status="active"] > span::after {
   content: '';
@@ -497,15 +496,15 @@ section.timeline-dock .timeline-progress:not([data-segmented])[data-status="acti
   display: block !important;
   border-radius: inherit;
   background: linear-gradient(100deg,
-    transparent 20%,
-    color-mix(in srgb, #ffffff 55%, transparent) 50%,
-    transparent 80%);
+    transparent 15%,
+    color-mix(in srgb, #ffffff 48%, transparent) 50%,
+    transparent 85%);
   transform: translateX(-100%);
-  animation: dshTlFlowSheen 2.2s ease-in-out infinite;
+  animation: dshTlFlowSheen 1.6s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  section.timeline-dock .timeline-progress-highlight[data-flow="true"]::after,
-  .dsh-timeline .timeline-progress-highlight[data-flow="true"]::after,
+  section.timeline-dock .timeline-progress[data-segmented][data-status="active"] > [data-part="active"]::after,
+  .dsh-timeline .timeline-progress[data-segmented][data-status="active"] > [data-part="active"]::after,
   section.timeline-dock .timeline-progress[data-status="active"] > span::after,
   .dsh-timeline .timeline-progress[data-status="active"] > span::after {
     animation: none !important;
