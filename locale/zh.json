@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Timeline 极简风格与按需隐藏",
+    "description": "将输入框上方进度横条与右侧栏 Timeline 面板统一为 4px 细线极简风格；发出新消息后先隐藏横条，本轮新建或更新任务树时再自动显示。",
+    "detail": "docs/DETAIL.md"
+  }
+}

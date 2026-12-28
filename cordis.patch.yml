@@ -1,0 +1,3 @@
+- insert:
+    - id: hide-timeline-dock
+      name: '@local/dsh-hide-timeline-dock'

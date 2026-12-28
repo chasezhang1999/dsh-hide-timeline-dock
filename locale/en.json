@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Minimal Timeline & on-demand dock",
+    "description": "Unifies the composer Timeline dock and right-sidebar Timeline panel in a minimal 4px thin-line style, and hides the dock on new messages until the turn updates a task tree.",
+    "detail": "docs/DETAIL.md"
+  }
+}
